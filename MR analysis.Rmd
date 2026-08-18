@@ -1,0 +1,176 @@
+---
+title: "MR analysis"
+output: html_document
+date: "2026-08-18"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+# Primary Screening
+library(TwoSampleMR)
+library(data.table)
+library(dplyr)
+library(readxl)
+
+# 设置 IEUGWAS API（如果默认访问慢，可以设置镜像）
+ieugwasr::api_url("https://gwas-api.mrcieu.ac.uk/")
+
+# ============================================================
+# 2. 读取暴露数据（pQTL 工具变量）
+# ============================================================
+exposure_file <- "E:/Supplementary Table 1. Instrumental variables of plasma proteins applied in MR analysis.xlsx"
+exposure <- read_excel(exposure_file)
+
+# 检查并统一列名（确保 harmonise_data 能正确识别）
+# 假设原始列名为：SNP, beta, se, effect_allele, other_allele, maf, id.exposure
+# 如果你的列名不同，请根据实际情况修改
+exposure <- exposure %>%
+  rename(
+    SNP = SNP,                      # 如果列名已经是 SNP 则保持不变
+    beta.exposure = beta,
+    se.exposure = se,
+    effect_allele.exposure = effect_allele,
+    other_allele.exposure = other_allele,
+    eaf.exposure = maf,
+    id.exposure = id.exposure       # 如果有 id.exposure 列则保留
+  )
+
+# 确保 exposure 包含必需的列
+# required_cols <- c("SNP", "beta.exposure", "se.exposure", 
+#                    "effect_allele.exposure", "other_allele.exposure", 
+#                    "eaf.exposure", "id.exposure")
+# 如果缺少 id.exposure，可以手动添加
+if (!"id.exposure" %in% colnames(exposure)) {
+  exposure$id.exposure <- "pQTL"
+}
+
+View(exposure)
+
+# ============================================================
+# 3. 提取结局数据（PRACTICAL数据库）
+# ============================================================
+outcome_ebi <- extract_outcome_data(
+  snps = exposure$SNP,
+  outcomes = "ebi-a-GCST006085",
+  proxies = TRUE,
+  rsq = 0.8,
+  align_alleles = 1,
+  palindromes = 1,
+  maf_threshold = 0.42
+)
+
+# 协调暴露与结局数据
+dat_ebi <- harmonise_data(exposure, outcome_ebi)
+
+# 执行 MR 分析
+mr_ebi <- mr(dat_ebi)
+mr_ebi_or <- generate_odds_ratios(mr_ebi)
+
+# 查看并保存结果
+View(mr_ebi_or)
+write.csv(mr_ebi_or, 
+          file = "E:/1孟德尔随机化结果/Primary Screening result.csv", 
+          row.names = FALSE)
+
+# ============================================================
+
+#External validation
+exposure_file <- "E:/Supplementary Table 10. Summary of external validation data for candidate proteins.xlsx"
+exposure <- read_excel(exposure_file)
+
+# 检查并统一列名（确保 harmonise_data 能正确识别）
+# 假设原始列名为：SNP, beta, se, effect_allele, other_allele, maf, id.exposure
+# 如果你的列名不同，请根据实际情况修改
+exposure <- exposure %>%
+  rename(
+    SNP = SNP,                      # 如果列名已经是 SNP 则保持不变
+    beta.exposure = beta,
+    se.exposure = se,
+    effect_allele.exposure = effect_allele,
+    other_allele.exposure = other_allele,
+    eaf.exposure = maf,
+    id.exposure = id.exposure       # 如果有 id.exposure 列则保留
+  )
+
+# 确保 exposure 包含必需的列
+# required_cols <- c("SNP", "beta.exposure", "se.exposure", 
+#                    "effect_allele.exposure", "other_allele.exposure", 
+#                    "eaf.exposure", "id.exposure")
+# 如果缺少 id.exposure，可以手动添加
+if (!"id.exposure" %in% colnames(exposure)) {
+  exposure$id.exposure <- "pQTL"
+}
+
+View(exposure)
+
+# 4. 提取结局数据（UK Biobank 数据库）
+# ============================================================
+outcome_ukb <- extract_outcome_data(
+  snps = exposure$SNP,
+  outcomes = "ukb-b-13348",
+  proxies = TRUE,
+  rsq = 0.8,
+  align_alleles = 1,
+  palindromes = 1,
+  maf_threshold = 0.42
+)
+
+# 协调暴露与结局数据
+dat_ukb <- harmonise_data(exposure, outcome_ukb)
+
+# 执行 MR 分析
+mr_ukb <- mr(dat_ukb)
+mr_ukb_or <- generate_odds_ratios(mr_ukb)
+
+# 查看并保存结果
+View(mr_ukb_or)
+write.csv(mr_ukb_or,
+          file = "E:/1孟德尔随机化结果/ukb外部数据验证.csv",
+          row.names = FALSE)
+
+# 提取结局数据（ebi 数据库)
+outcome_ebi <- extract_outcome_data(
+  snps = exposure$SNP,
+  outcomes = "ebi-a-GCST90018905",
+  proxies = TRUE,
+  rsq = 0.8,
+  align_alleles = 1,
+  palindromes = 1,
+  maf_threshold = 0.42
+)
+
+# 协调暴露与结局数据
+dat_ebi <- harmonise_data(exposure, outcome_ebi)
+
+# 执行 MR 分析
+mr_ebi <- mr(dat_ebi)
+mr_ebi_or <- generate_odds_ratios(mr_ebi)
+
+# 查看并保存结果
+View(mr_ebi_or)
+write.csv(mr_ebi_or, 
+          file = "E:/1孟德尔随机化结果/ebi外部验证.csv", 
+          row.names = FALSE)
+# ============================================================
+sessionInfo()
+```
+
+## R Markdown
+
+This is an R Markdown document. Markdown is a simple formatting syntax for authoring HTML, PDF, and MS Word documents. For more details on using R Markdown see <http://rmarkdown.rstudio.com>.
+
+When you click the **Knit** button a document will be generated that includes both content as well as the output of any embedded R code chunks within the document. You can embed an R code chunk like this:
+
+```{r cars}
+summary(cars)
+```
+
+## Including Plots
+
+You can also embed plots, for example:
+
+```{r pressure, echo=FALSE}
+plot(pressure)
+```
+
+Note that the `echo = FALSE` parameter was added to the code chunk to prevent printing of the R code that generated the plot.
